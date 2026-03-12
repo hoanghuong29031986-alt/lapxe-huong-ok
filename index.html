@@ -1,0 +1,544 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <title>Bé Lắp Ráp Xe Đạp</title>
+    <style>
+        * { 
+            box-sizing: border-box; 
+            margin: 0; 
+            padding: 0; 
+            user-select: none; 
+            -webkit-user-select: none; 
+            -webkit-touch-callout: none;
+        }
+        
+        body, html {
+            font-family: 'Comic Sans MS', 'Chalkboard SE', sans-serif;
+            background: linear-gradient(to bottom, #87CEEB 0%, #87CEEB 60%, #7CFC00 60%, #32CD32 100%);
+            width: 100vw;
+            height: 100dvh;
+            overflow: hidden;
+            touch-action: none;
+        }
+
+        /* Màn hình khởi đầu với nút Bắt đầu */
+        #start-screen {
+            position: fixed;
+            top: 0; left: 0; width: 100vw; height: 100dvh;
+            background: rgba(0, 0, 0, 0.75);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 2000;
+            backdrop-filter: blur(10px);
+        }
+
+        #start-button {
+            padding: 30px 80px;
+            font-size: 50px;
+            font-weight: bold;
+            color: white;
+            background: linear-gradient(45deg, #FF4757, #FF6B6B);
+            border: 8px solid white;
+            border-radius: 80px;
+            cursor: pointer;
+            box-shadow: 0 15px 35px rgba(255, 71, 87, 0.5);
+            animation: pulse 1.5s infinite;
+            text-transform: uppercase;
+        }
+
+        @keyframes pulse {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.08); }
+            100% { transform: scale(1); }
+        }
+
+        #timer {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            background: rgba(0, 0, 0, 0.6);
+            color: white;
+            padding: 10px 20px;
+            border-radius: 25px;
+            font-size: 28px;
+            font-weight: bold;
+            z-index: 100;
+            border: 3px solid white;
+            min-width: 120px;
+            text-align: center;
+            display: none;
+        }
+
+        .sun {
+            position: absolute; top: 5dvh; right: 5vw; width: 15vmin; height: 15vmin;
+            background: #FFD700; border-radius: 50%;
+            box-shadow: 0 0 40px #FFD700;
+        }
+
+        .title {
+            position: absolute; top: 1dvh; left: 8vw; width: 45vw;
+            text-align: left; color: #FFF;
+            font-size: 24px; 
+            font-weight: bold;
+            text-shadow: 2px 2px 0 #FF6B6B;
+            z-index: 10;
+            pointer-events: none;
+        }
+
+        #game-wrapper {
+            position: absolute;
+            top: 0; left: 0;
+            width: 100vw; height: 100dvh;
+            display: none;
+            justify-content: center; align-items: center;
+            padding-bottom: 22dvh;
+        }
+
+        #game-container {
+            position: relative;
+            width: 1000px;
+            height: 1000px;
+        }
+
+        #bike-frame {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            pointer-events: none;
+        }
+
+        .drop-zone {
+            position: absolute;
+            transform: translate(-50%, -50%);
+            border-radius: 50%;
+        }
+
+        #inventory-panel {
+            position: fixed; bottom: 0; left: 0; width: 100vw; height: 22dvh;
+            background: rgba(255, 255, 255, 0.4);
+            border-top: 5px solid rgba(255,255,255,0.7);
+            backdrop-filter: blur(10px);
+            border-radius: 40px 40px 0 0;
+            display: none;
+            justify-content: space-evenly; align-items: center;
+            z-index: 50;
+        }
+
+        .draggable {
+            position: relative;
+            cursor: grab;
+            filter: drop-shadow(0 8px 10px rgba(0,0,0,0.4));
+            z-index: 60;
+            touch-action: none;
+        }
+        
+        #drag-saddle { width: 18vmin; height: 18vmin; }
+        #drag-wheel-back { width: 28vmin; height: 28vmin; }
+        #drag-pedal { width: 14vmin; height: 14vmin; }
+        #drag-wheel-front { width: 28vmin; height: 28vmin; }
+        #drag-seat { width: 22vmin; height: 15vmin; }
+
+        .draggable.dragging {
+            cursor: grabbing;
+            z-index: 200;
+            transform: translate(var(--dx, 0px), var(--dy, 0px)) scale(1.15);
+        }
+        
+        .draggable.placed {
+            position: absolute !important;
+            cursor: default;
+            filter: none;
+            z-index: 10;
+        }
+        
+        #drag-saddle.placed { transform: translate(-50%, -50%) scale(1.15) !important; }
+        #drag-wheel-back.placed { transform: translate(-50%, -50%) scale(1.25) !important; }
+        #drag-wheel-front.placed { transform: translate(-50%, -50%) scale(1.25) !important; }
+        #drag-seat.placed { transform: translate(-50%, -50%) scale(1.15) !important; }
+        #drag-pedal.placed { transform: translate(-50%, -50%) scale(1) !important; }
+
+        /* Chữ Chiến thắng rực rỡ trên cỏ */
+        #victory-text {
+            position: fixed;
+            bottom: 25dvh;
+            left: 50%;
+            transform: translateX(-50%) scale(0);
+            font-size: 85px;
+            font-weight: 900;
+            color: #FFD700;
+            text-shadow: 0 0 20px #FF4500, 5px 5px 0px #8B4513;
+            z-index: 1500;
+            pointer-events: none;
+            transition: transform 0.8s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            white-space: nowrap;
+        }
+        #victory-text.show {
+            transform: translateX(-50%) scale(1);
+            animation: bounceText 0.8s infinite alternate ease-in-out;
+        }
+        @keyframes bounceText {
+            from { transform: translateX(-50%) scale(1); }
+            to { transform: translateX(-50%) scale(1.15); }
+        }
+
+        /* Thông báo Đúng/Sai */
+        #status-notification {
+            position: fixed;
+            top: 25dvh;
+            left: 5vw;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: white;
+            width: 100px;
+            height: 100px;
+            border-radius: 50%;
+            border: 6px solid #4CAF50;
+            transform: scale(0);
+            transition: transform 0.3s cubic-bezier(0.18, 0.89, 0.32, 1.28);
+            z-index: 2500;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.3);
+        }
+        #status-notification.show { transform: scale(1); }
+        #status-notification.error { border-color: #FF6B6B; }
+        
+        .status-icon {
+            font-size: 60px; font-weight: bold;
+            display: flex; align-items: center; justify-content: center;
+            color: white; width: 100%; height: 100%; border-radius: 50%;
+        }
+
+        /* Hiệu ứng pháo hoa cực lớn */
+        .particle {
+            position: absolute; border-radius: 50%; pointer-events: none; z-index: 2100;
+            animation: explode 1.5s ease-out forwards;
+        }
+        @keyframes explode {
+            0% { transform: translate(-50%, -50%) scale(1.5); opacity: 1; }
+            100% { transform: translate(var(--tx), var(--ty)) scale(0); opacity: 0; }
+        }
+
+        .firework-shell {
+            position: absolute;
+            width: 10px; height: 10px;
+            border-radius: 50%;
+            z-index: 2000;
+            pointer-events: none;
+            animation: shoot 0.8s ease-out forwards;
+        }
+        @keyframes shoot {
+            0% { transform: translateY(100vh) scale(1); opacity: 1; }
+            80% { opacity: 1; }
+            100% { transform: translateY(var(--ty)) scale(0.2); opacity: 0; }
+        }
+    </style>
+</head>
+<body>
+
+<div id="start-screen">
+    <h1 style="color: white; margin-bottom: 30px; font-size: 40px; text-shadow: 0 5px 10px rgba(0,0,0,0.5);">Sẵn sàng chưa bé?</h1>
+    <button id="start-button">Bắt đầu</button>
+</div>
+
+<div id="timer">00:00</div>
+<div class="sun"></div>
+<div class="title">BÉ LẮP RÁP XE ĐẠP</div>
+
+<div id="status-notification">
+    <div class="status-icon" id="status-icon">v</div>
+</div>
+
+<div id="victory-text">CHIẾN THẮNG!</div>
+
+<div id="game-wrapper">
+    <div id="game-container">
+        <svg id="bike-frame" viewBox="0 0 1000 1000">
+            <defs>
+                <linearGradient id="frameColor" x1="0%" y1="0%" x2="100%" y2="100%">
+                    <stop offset="0%" stop-color="#ff6b81"/>
+                    <stop offset="50%" stop-color="#ff4757"/>
+                    <stop offset="100%" stop-color="#ff6b81"/>
+                </linearGradient>
+                <linearGradient id="metal" x1="0%" y1="0%" x2="100%" y2="100%">
+                    <stop offset="0%" stop-color="#ecf0f1"/>
+                    <stop offset="50%" stop-color="#bdc3c7"/>
+                    <stop offset="100%" stop-color="#95a5a6"/>
+                </linearGradient>
+                <filter id="shadow" x="-20%" y="-20%" width="140%" height="140%">
+                    <feDropShadow dx="3" dy="8" stdDeviation="5" flood-color="#000000" flood-opacity="0.4"/>
+                </filter>
+            </defs>
+            
+            <path d="M 180 550 A 140 140 0 0 1 420 480" fill="none" stroke="url(#metal)" stroke-width="16" stroke-linecap="round" filter="url(#shadow)"/>
+            <path d="M 580 480 A 140 140 0 0 1 820 550" fill="none" stroke="url(#metal)" stroke-width="16" stroke-linecap="round" filter="url(#shadow)"/>
+            
+            <path d="M 160 400 L 400 400" fill="none" stroke="url(#metal)" stroke-width="16" stroke-linecap="round" filter="url(#shadow)"/>
+            <path d="M 300 550 L 200 400" fill="none" stroke="url(#metal)" stroke-width="12" stroke-linecap="round" filter="url(#shadow)"/>
+            <path d="M 300 550 L 280 400" fill="none" stroke="url(#metal)" stroke-width="12" stroke-linecap="round" filter="url(#shadow)"/>
+            
+            <path d="M 300 550 L 500 550" fill="none" stroke="url(#frameColor)" stroke-width="32" stroke-linecap="round" filter="url(#shadow)"/>
+            <circle cx="500" cy="550" r="45" fill="url(#frameColor)" filter="url(#shadow)"/>
+            <circle cx="500" cy="550" r="30" fill="url(#metal)"/>
+
+            <g stroke="url(#frameColor)" stroke-width="26" stroke-linecap="round" stroke-linejoin="round" filter="url(#shadow)">
+                <line x1="300" y1="550" x2="420" y2="320" />
+                <line x1="500" y1="550" x2="420" y2="320" />
+                <path d="M 500 550 Q 580 460 620 280" fill="none" />
+                <line x1="620" y1="280" x2="700" y2="550" />
+            </g>
+            
+            <line x1="620" y1="280" x2="590" y2="180" stroke="url(#metal)" stroke-width="22" stroke-linecap="round" filter="url(#shadow)"/>
+            <path d="M 500 180 Q 590 130 650 180" fill="none" stroke="url(#metal)" stroke-width="24" stroke-linecap="round" filter="url(#shadow)"/>
+            <path d="M 480 188 L 510 172" fill="none" stroke="#d35400" stroke-width="28" stroke-linecap="round"/>
+            <path d="M 670 188 L 640 172" fill="none" stroke="#d35400" stroke-width="28" stroke-linecap="round"/>
+        </svg>
+
+        <div class="drop-zone" id="zone-seat" style="left: 25%; top: 38%; width: 22%; height: 11%;" data-accept="seat"></div>
+        <div class="drop-zone" id="zone-saddle" style="left: 42%; top: 31%; width: 14%; height: 12%;" data-accept="saddle"></div>
+        <div class="drop-zone" id="zone-wheel-back" style="left: 30%; top: 55%; width: 36%; height: 36%;" data-accept="wheel-back"></div>
+        <div class="drop-zone" id="zone-pedal" style="left: 50%; top: 55%; width: 15%; height: 15%;" data-accept="pedal"></div>
+        <div class="drop-zone" id="zone-wheel-front" style="left: 70%; top: 55%; width: 36%; height: 36%;" data-accept="wheel-front"></div>
+    </div>
+</div>
+
+<div id="inventory-panel">
+    <div class="draggable" id="drag-saddle" data-target="zone-saddle">
+        <svg viewBox="-70 -60 140 120">
+            <line x1="0" y1="10" x2="12" y2="45" stroke="#bdc3c7" stroke-width="14" stroke-linecap="round"/>
+            <path d="M-45,10 C-55,-20 -20,-30 10,-30 C45,-30 60,-5 60,10 C60,20 40,22 10,22 C-20,22 -40,22 -45,10 Z" fill="#d35400"/>
+        </svg>
+    </div>
+    <div class="draggable" id="drag-wheel-back" data-target="zone-wheel-back">
+        <svg viewBox="-180 -180 360 360">
+            <circle cx="0" cy="0" r="140" fill="none" stroke="#111" stroke-width="32"/>
+            <circle cx="0" cy="0" r="116" fill="none" stroke="#bdc3c7" stroke-width="12"/>
+            <g stroke="#95a5a6" stroke-width="3" opacity="0.8">
+                <line x1="-110" y1="30" x2="110" y2="-30"/> <line x1="-110" y1="-30" x2="110" y2="30"/>
+                <line x1="-30" y1="110" x2="30" y2="-110"/> <line x1="30" y1="110" x2="-30" y2="-110"/>
+            </g>
+            <circle cx="0" cy="0" r="22" fill="#bdc3c7" stroke="#7f8c8d" stroke-width="3"/>
+        </svg>
+    </div>
+    <div class="draggable" id="drag-pedal" data-target="zone-pedal">
+        <svg viewBox="-75 -75 150 150">
+            <circle cx="0" cy="0" r="32" fill="none" stroke="#bdc3c7" stroke-width="10"/>
+            <line x1="0" y1="0" x2="40" y2="40" stroke="#bdc3c7" stroke-width="16" stroke-linecap="round"/>
+            <rect x="22" y="16" width="36" height="48" fill="#2c3e50" rx="5" transform="rotate(-15, 40, 40)"/>
+        </svg>
+    </div>
+    <div class="draggable" id="drag-wheel-front" data-target="zone-wheel-front">
+        <svg viewBox="-180 -180 360 360">
+            <circle cx="0" cy="0" r="140" fill="none" stroke="#111" stroke-width="32"/>
+            <circle cx="0" cy="0" r="116" fill="none" stroke="#bdc3c7" stroke-width="12"/>
+            <g stroke="#95a5a6" stroke-width="3" opacity="0.8">
+                <line x1="-110" y1="30" x2="110" y2="-30"/> <line x1="-110" y1="-30" x2="110" y2="30"/>
+                <line x1="-30" y1="110" x2="30" y2="-110"/> <line x1="30" y1="110" x2="-30" y2="-110"/>
+            </g>
+            <circle cx="0" cy="0" r="22" fill="#bdc3c7" stroke="#7f8c8d" stroke-width="3"/>
+        </svg>
+    </div>
+    <div class="draggable" id="drag-seat" data-target="zone-seat">
+        <svg viewBox="-100 -55 200 110">
+            <rect x="-70" y="7" width="140" height="10" rx="3" fill="#bdc3c7" />
+            <path d="M-45,17 L-45,35 A 8 8 0 0 0 -30,35 L-30,17 Z" fill="#2c3e50" />
+            <path d="M 30,17 L 30,35 A 8 8 0 0 0 45,35 L 45,17 Z" fill="#2c3e50" />
+            <rect x="-85" y="-30" width="170" height="38" rx="10" fill="#d35400" stroke="#782800" stroke-width="4"/>
+        </svg>
+    </div>
+</div>
+
+<script>
+    const startScreen = document.getElementById('start-screen');
+    const startButton = document.getElementById('start-button');
+    const gameWrapper = document.getElementById('game-wrapper');
+    const inventoryPanel = document.getElementById('inventory-panel');
+    const container = document.getElementById('game-container');
+    const timerDisplay = document.getElementById('timer');
+    const statusNotif = document.getElementById('status-notification');
+    const statusIcon = document.getElementById('status-icon');
+    const victoryText = document.getElementById('victory-text');
+
+    let activeItem = null;
+    let startX = 0, startY = 0;
+    let placedCount = 0;
+    let gameScale = 1;
+    let startTime;
+    let timerInterval;
+    let isGameRunning = false;
+
+    // Âm thanh
+    const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+
+    // Sự kiện Bắt đầu
+    startButton.addEventListener('click', () => {
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        startScreen.style.display = 'none';
+        gameWrapper.style.display = 'flex';
+        inventoryPanel.style.display = 'flex';
+        timerDisplay.style.display = 'block';
+        isGameRunning = true;
+        startTime = Date.now();
+        timerInterval = setInterval(updateTimer, 1000);
+        resizeGame();
+    });
+
+    function updateTimer() {
+        if (!isGameRunning) return;
+        const elapsed = Math.floor((Date.now() - startTime) / 1000);
+        const mins = Math.floor(elapsed / 60).toString().padStart(2, '0');
+        const secs = (elapsed % 60).toString().padStart(2, '0');
+        timerDisplay.textContent = `${mins}:${secs}`;
+    }
+
+    function playSound(type) {
+        const now = audioCtx.currentTime;
+        if (type === 'success') {
+            const osc = audioCtx.createOscillator();
+            const g = audioCtx.createGain();
+            osc.connect(g); g.connect(audioCtx.destination);
+            osc.frequency.setValueAtTime(880, now);
+            osc.frequency.exponentialRampToValueAtTime(1200, now + 0.1);
+            g.gain.setValueAtTime(0.2, now);
+            g.gain.linearRampToValueAtTime(0, now + 0.2);
+            osc.start(now); osc.stop(now + 0.2);
+        } else if (type === 'fail') {
+            const osc = audioCtx.createOscillator();
+            const g = audioCtx.createGain();
+            osc.connect(g); g.connect(audioCtx.destination);
+            osc.type = 'square';
+            osc.frequency.setValueAtTime(150, now);
+            g.gain.setValueAtTime(0.1, now);
+            g.gain.linearRampToValueAtTime(0, now + 0.2);
+            osc.start(now); osc.stop(now + 0.2);
+        }
+    }
+
+    function createFirework() {
+        const shell = document.createElement('div');
+        const h = Math.random() * 360;
+        const color = `hsl(${h}, 100%, 60%)`;
+        shell.className = 'firework-shell';
+        shell.style.left = (Math.random() * 90 + 5) + 'vw';
+        shell.style.backgroundColor = color;
+        // Bắn lên các độ cao khác nhau để phủ kín màn hình
+        const targetY = (5 + Math.random() * 60); 
+        shell.style.setProperty('--ty', `-${100 - targetY}vh`);
+        document.body.appendChild(shell);
+        
+        setTimeout(() => {
+            const rect = shell.getBoundingClientRect();
+            // Phổ hạt rộng hơn khi nổ
+            spawnParticles(rect.left / gameScale, rect.top / gameScale, color, 80);
+            shell.remove();
+        }, 800);
+    }
+
+    function spawnParticles(x, y, forcedColor = null, count = 30) {
+        for (let i = 0; i < count; i++) {
+            let p = document.createElement('div');
+            p.className = 'particle';
+            p.style.left = x + 'px';
+            p.style.top = y + 'px';
+            p.style.width = (Math.random() * 14 + 6) + 'px';
+            p.style.height = p.style.width;
+            p.style.background = forcedColor || `hsl(${Math.random()*360}, 100%, 50%)`;
+            p.style.boxShadow = `0 0 15px ${p.style.background}`;
+            let a = Math.random() * Math.PI * 2;
+            let d = Math.random() * 350 + 100; // Nổ rộng hơn
+            p.style.setProperty('--tx', (Math.cos(a) * d) + 'px');
+            p.style.setProperty('--ty', (Math.sin(a) * d) + 'px');
+            container.appendChild(p);
+            setTimeout(() => p.remove(), 1500);
+        }
+    }
+
+    function resizeGame() {
+        const h = window.innerHeight * 0.78; 
+        const w = window.innerWidth;
+        gameScale = Math.min((w * 0.95) / 800, (h * 0.95) / 650);
+        container.style.transform = `scale(${gameScale}) translateY(40px)`;
+    }
+    window.addEventListener('resize', resizeGame);
+
+    function showStatus(isCorrect) {
+        statusIcon.textContent = isCorrect ? 'v' : 'x';
+        statusIcon.style.backgroundColor = isCorrect ? '#4CAF50' : '#FF6B6B';
+        statusNotif.className = isCorrect ? 'show' : 'show error';
+        clearTimeout(statusNotif.timer);
+        statusNotif.timer = setTimeout(() => statusNotif.className = '', 800);
+    }
+
+    document.addEventListener('pointerdown', (e) => {
+        if (!isGameRunning) return;
+        const target = e.target.closest('.draggable');
+        if (!target || target.classList.contains('placed')) return;
+        activeItem = target;
+        activeItem.setPointerCapture(e.pointerId);
+        activeItem.classList.add('dragging');
+        startX = e.clientX;
+        startY = e.clientY;
+    });
+
+    document.addEventListener('pointermove', (e) => {
+        if (!activeItem) return;
+        let dx = e.clientX - startX;
+        let dy = e.clientY - startY;
+        let curX = parseFloat(activeItem.dataset.dx || 0) + dx;
+        let curY = parseFloat(activeItem.dataset.dy || 0) + dy;
+        activeItem.dataset.dx = curX;
+        activeItem.dataset.dy = curY;
+        activeItem.style.setProperty('--dx', curX + 'px');
+        activeItem.style.setProperty('--dy', curY + 'px');
+        startX = e.clientX;
+        startY = e.clientY;
+    });
+
+    document.addEventListener('pointerup', (e) => {
+        if (!activeItem) return;
+        activeItem.releasePointerCapture(e.pointerId);
+        const zone = document.getElementById(activeItem.dataset.target);
+        const zRect = zone.getBoundingClientRect();
+        const iRect = activeItem.getBoundingClientRect();
+        const dist = Math.hypot(
+            (iRect.left + iRect.width/2) - (zRect.left + zRect.width/2),
+            (iRect.top + iRect.height/2) - (zRect.top + zRect.height/2)
+        );
+
+        if (dist < 100 * gameScale) {
+            container.appendChild(activeItem);
+            activeItem.className = 'draggable placed';
+            activeItem.style.left = zone.style.left;
+            activeItem.style.top = zone.style.top;
+            playSound('success');
+            showStatus(true);
+            placedCount++;
+
+            if (placedCount === 5) {
+                isGameRunning = false;
+                clearInterval(timerInterval);
+                timerDisplay.style.background = '#4CAF50';
+                victoryText.classList.add('show');
+                
+                // Màn pháo hoa đại tiệc rực rỡ toàn màn hình (80 quả)
+                for(let i=0; i<80; i++) {
+                    setTimeout(createFirework, i * 100);
+                }
+            }
+        } else {
+            playSound('fail');
+            showStatus(false);
+            activeItem.style.setProperty('--dx', '0px');
+            activeItem.style.setProperty('--dy', '0px');
+            activeItem.dataset.dx = 0;
+            activeItem.dataset.dy = 0;
+            activeItem.classList.remove('dragging');
+        }
+        activeItem = null;
+    });
+</script>
+</body>
+</html>
